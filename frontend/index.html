@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Comande Bar</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>Comande Bar</h1>
+      <select id="table-select" aria-label="Seleziona tavolo">
+        <option value="Tavolo 1">Tavolo 1</option>
+        <option value="Tavolo 2">Tavolo 2</option>
+        <option value="Tavolo 3">Tavolo 3</option>
+        <option value="Banco">Banco</option>
+      </select>
+    </header>
+
+    <main id="menu-list" class="menu-list">
+      <p>Caricamento listino...</p>
+    </main>
+
+    <footer class="order-bar">
+      <div>
+        <strong id="items-count">0 articoli</strong>
+        <span id="order-total">€ 0,00</span>
+      </div>
+      <button id="send-order-btn" disabled>Invia Comanda</button>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
