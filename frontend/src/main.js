@@ -28,6 +28,8 @@ async function loadMenu() {
   renderMenu(data);
 }
 
+loadMenu();
+
 /*async function loadMenu() {
   const { data, error } = await supabase
     .from('menu')
@@ -47,7 +49,7 @@ async function loadMenu() {
   renderMenu(data);
 }*/
 
-async function loadTables() {
+async function loadTavoli() {
   const { data, error } = await supabase
     .from('tavoli')
     .select('*')
@@ -60,17 +62,91 @@ async function loadTables() {
 
   tableSelectEl.innerHTML = '';
 
-  data.forEach((tavolo) => {
+  (data || []).forEach((tavolo) => {
     const option = document.createElement('option');
     option.value = tavolo.id;
-    option.textContent = `Tavolo ${tavolo.numero}`;
+    option.textContent = `Tavolo ${tavolo.numero} (${tavolo.stato || 'libero'})`;
     tableSelectEl.appendChild(option);
   });
 }
 
+sendOrderBtn.addEventListener('click', async () => {
+  const tavoloId = Number(tableSelectEl.value);
+  const vociCarrello = Object.values(cart);
+
+  if (!tavoloId || vociCarrello.length === 0) return;
+
+  sendOrderBtn.disabled = true;
+  sendOrderBtn.textContent = 'Invio in corso...';
+
+  try {
+    const totale = vociCarrello.reduce((acc, { item, qty }) => {
+      const prezzo = Number(item.prezzo ?? item.price ?? 0);
+      return acc + prezzo * qty;
+    }, 0);
+
+    // 1. Crea la testata della comanda
+    const { data: comanda, error: errComanda } = await supabase
+      .from('comande')
+      .insert([{ tavolo_id: tavoloId, totale, stato: 'aperta' }])
+      .select()
+      .single();
+
+    if (errComanda) {
+      alert('Errore salvataggio comanda: ' + errComanda.message);
+      return;
+    }
+
+    // 2. Prepara e inserisce le righe della comanda
+    const righe = vociCarrello.map(({ item, qty }) => ({
+      comanda_id: comanda.id,
+      menu_id: item.id,
+      nome_piatto: item.nome_piatto || item.name || item.nome,
+      quantita: qty,
+      prezzo_unitario: Number(item.prezzo ?? item.price ?? 0),
+    }));
+
+    const { error: errRighe } = await supabase
+      .from('righe_comanda')
+      .insert(righe);
+
+    if (errRighe) {
+      alert('Errore salvataggio piatti: ' + errRighe.message);
+      return;
+    }
+
+    // 3. Aggiorna lo stato del tavolo su "occupato"
+    const { error: errTavolo } = await supabase
+      .from('tavoli')
+      .update({ stato: 'occupato' })
+      .eq('id', tavoloId);
+
+    if (errTavolo) {
+      console.error('Errore aggiornamento tavolo:', errTavolo.message);
+    }
+
+    // 4. Svuota il carrello a schermo e aggiorna i tavoli
+    Object.keys(cart).forEach((id) => {
+      delete cart[id];
+      const qtyEl = document.getElementById(`qty-${id}`);
+      if (qtyEl) qtyEl.textContent = '0';
+    });
+
+    updateFooter();
+    await loadTavoli();
+    alert(`Comanda #${comanda.id} inviata con successo!`);
+  } catch (err) {
+    console.error('Errore imprevisto invio comanda:', err);
+    alert('Errore imprevisto durante l\'invio: ' + err.message);
+  } finally {
+    sendOrderBtn.textContent = 'Invia Comanda';
+    updateFooter(); // riabilita il pulsante solo se ci sono ancora articoli nel carrello
+  }
+});
 
 
-loadtables();
+
+loadTavoli();
 
 function renderMenu(items) {
   menuListEl.innerHTML = '';
@@ -199,5 +275,3 @@ sendOrderBtn.addEventListener('click', async () => {
   sendOrderBtn.textContent = 'Invia Comanda';
   alert(`Comanda #${comanda.id} inviata con successo!`);
 });
-
-loadMenu();
